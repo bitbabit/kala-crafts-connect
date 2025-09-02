@@ -1,0 +1,148 @@
+# Kala Crafts - Complete Infrastructure Setup
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: kala-crafts-db
+    environment:
+      POSTGRES_DB: kala_crafts
+      POSTGRES_USER: kala_user
+      POSTGRES_PASSWORD: kala_password_2024
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/database/init:/docker-entrypoint-initdb.d
+    networks:
+      - kala-network
+    restart: unless-stopped
+    command: postgres -c 'max_connections=200' -c 'shared_buffers=256MB' -c 'effective_cache_size=1GB'
+
+  # Redis for Caching & Sessions
+  redis:
+    image: redis:7-alpine
+    container_name: kala-crafts-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - kala-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+
+  # MinIO for Object Storage (S3 Compatible)
+  minio:
+    image: minio/minio:latest
+    container_name: kala-crafts-minio
+    environment:
+      MINIO_ROOT_USER: kala_minio_user
+      MINIO_ROOT_PASSWORD: kala_minio_password_2024
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - kala-network
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+
+  # Elasticsearch for Search
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.8.0
+    container_name: kala-crafts-search
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - kala-network
+    restart: unless-stopped
+
+  # Node.js Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kala-crafts-backend
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://kala_user:kala_password_2024@postgres:5432/kala_crafts
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_ACCESS_KEY: kala_minio_user
+      MINIO_SECRET_KEY: kala_minio_password_2024
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      JWT_SECRET: kala_crafts_jwt_secret_2024_very_secure
+      ADMIN_EMAIL: admin@kalacrafts.com
+      ADMIN_PASSWORD: admin123secure
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+      - redis
+      - minio
+      - elasticsearch
+    networks:
+      - kala-network
+    restart: unless-stopped
+    command: npm run dev
+
+  # Frontend Development Server
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: kala-crafts-frontend
+    environment:
+      - VITE_API_URL=http://localhost:3001/api
+      - VITE_ADMIN_URL=http://localhost:3001/admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    networks:
+      - kala-network
+    restart: unless-stopped
+    command: npm run dev -- --host 0.0.0.0 --port 8080
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: kala-crafts-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - kala-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  elasticsearch_data:
+
+networks:
+  kala-network:
+    driver: bridge

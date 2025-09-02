@@ -1,0 +1,63 @@
+{
+  "name": "kala-crafts-backend",
+  "version": "1.0.0",
+  "description": "Kala Crafts E-commerce Backend with AdminJS",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "jest",
+    "seed": "node src/database/seeders/index.js",
+    "migrate": "node src/database/migrations/index.js",
+    "build": "echo 'No build step required'",
+    "lint": "eslint src/ --ext .js",
+    "lint:fix": "eslint src/ --ext .js --fix"
+  },
+  "dependencies": {
+    "@adminjs/express": "^6.1.0",
+    "@adminjs/sql": "^2.1.0",
+    "pg": "^8.11.3",
+    "sqlite3": "^5.1.6",
+    "@adminjs/upload": "^4.0.2",
+    "adminjs": "^7.8.1",
+    "express": "^4.18.2",
+    "express-session": "^1.17.3",
+    "express-fileupload": "^1.4.0",
+    "sequelize": "^6.35.2",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "joi": "^17.11.0",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "morgan": "^1.10.0",
+    "compression": "^1.7.4",
+    "uuid": "^9.0.1",
+    "slug": "^8.2.3",
+    "moment": "^2.29.4",
+    "lodash": "^4.17.21",
+    "multer": "^1.4.5-lts.1",
+    "express-validator": "^7.0.1",
+    "express-rate-limit": "^7.1.5",
+    "cookie-parser": "^1.4.6",
+    "dotenv": "^16.3.1",
+    "winston": "^3.11.0",
+    "winston-daily-rotate-file": "^4.7.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2",
+    "jest": "^29.7.0",
+    "supertest": "^6.3.3",
+    "eslint": "^8.55.0",
+    "eslint-config-standard": "^17.1.0",
+    "eslint-plugin-import": "^2.29.0",
+    "eslint-plugin-node": "^11.1.0",
+    "eslint-plugin-promise": "^6.1.1"
+  },
+  "keywords": ["ecommerce", "adminjs", "nodejs", "postgresql", "kala-crafts"],
+  "author": "Kala Crafts Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  }
+}
