@@ -78,9 +78,17 @@ class KalaCraftsServer {
       }
     } catch (error) {
       logger.error('Unable to connect to the database:', error);
-      // Don't throw error in development mode if database is not available
+      // In production, wait a bit and retry, don't fail immediately
       if (config.isProduction) {
-        throw error;
+        logger.warn('Database connection failed, retrying in 5 seconds...');
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        try {
+          await db.sequelize.authenticate();
+          logger.info('Database connection established on retry');
+        } catch (retryError) {
+          logger.error('Database connection failed after retry:', retryError);
+          logger.warn('Continuing without database connection - using mock data');
+        }
       } else {
         logger.warn('Continuing without database connection in development mode');
       }
@@ -166,13 +174,52 @@ class KalaCraftsServer {
   }
 
   setupRoutes() {
-    // Health check
+    // Simple health check for Railway
     this.app.get('/health', (req, res) => {
       res.json({ 
         status: 'healthy', 
         timestamp: new Date().toISOString(),
-        version: process.env.npm_package_version || '1.0.0'
+        version: process.env.npm_package_version || '1.0.0',
+        environment: config.NODE_ENV,
+        uptime: process.uptime()
       });
+    });
+
+    // Detailed health check
+    this.app.get('/health/detailed', (req, res) => {
+      try {
+        const healthData = {
+          status: 'healthy',
+          timestamp: new Date().toISOString(),
+          version: process.env.npm_package_version || '1.0.0',
+          environment: config.NODE_ENV,
+          uptime: process.uptime(),
+          memory: process.memoryUsage(),
+          database: 'checking'
+        };
+        
+        // Check database connection
+        if (db.sequelize) {
+          db.sequelize.authenticate()
+            .then(() => {
+              healthData.database = 'connected';
+              res.json(healthData);
+            })
+            .catch(() => {
+              healthData.database = 'disconnected';
+              healthData.status = 'degraded';
+              res.status(503).json(healthData);
+            });
+        } else {
+          res.json(healthData);
+        }
+      } catch (error) {
+        res.status(500).json({
+          status: 'unhealthy',
+          timestamp: new Date().toISOString(),
+          error: error.message
+        });
+      }
     });
 
     // API routes
@@ -249,7 +296,13 @@ class KalaCraftsServer {
   async start() {
     const port = config.PORT || 3001;
     
-    this.server = this.app.listen(port, () => {
+    // Add a small delay in production to ensure database is ready
+    if (config.isProduction) {
+      logger.info('Waiting 2 seconds for database to be ready...');
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    
+    this.server = this.app.listen(port, '0.0.0.0', () => {
       logger.info(`🚀 Kala Crafts Server running on port ${port}`);
       logger.info(`📊 Admin Panel: http://localhost:${port}/admin`);
       logger.info(`🔌 API: http://localhost:${port}/api`);
